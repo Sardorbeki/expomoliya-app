@@ -24,7 +24,7 @@ import { Pagination } from '../common/Pagination';
 import { exportBudgetsModuleExcel } from '../../lib/excelExportEngine';
 
 export const BudgetView: React.FC = () => {
-  const { budgets, categories, expenses, settings, setBudgetLimit } = useFinance();
+  const { allBudgets, categories, expenses, settings, setBudgetLimit } = useFinance();
 
   const [selectedMonth, setSelectedMonth] = useState('2026-08');
   const [search, setSearch] = useState('');
@@ -69,12 +69,14 @@ export const BudgetView: React.FC = () => {
     let totalSpent = 0;
 
     const items = expenseCategories.map((cat) => {
-      const existing = budgets.find((b) => b.category_id === cat.id && b.month === selectedMonth);
-      const limit = existing ? existing.limit_amount : 0;
+      const existing = (allBudgets || []).find(
+        (b) => b.category_id === cat.id && (b.period_key === selectedMonth || (b as any).month === selectedMonth)
+      );
+      const limit = existing ? Number(existing.limit_amount || 0) : 0;
 
       const spent = monthExpenses
         .filter((e) => e.category_id === cat.id)
-        .reduce((sum, e) => sum + e.amount, 0);
+        .reduce((sum, e) => sum + Number(e.amount || 0), 0);
 
       totalLimit += limit;
       totalSpent += spent;
@@ -108,7 +110,7 @@ export const BudgetView: React.FC = () => {
       totalOverspent: Math.max(0, totalSpent - totalLimit),
       totalUsage
     };
-  }, [expenseCategories, budgets, expenses, selectedMonth]);
+  }, [expenseCategories, allBudgets, expenses, selectedMonth]);
 
   // Filtered budget items
   const filteredBudgetItems = useMemo(() => {
@@ -146,13 +148,13 @@ export const BudgetView: React.FC = () => {
 
     const val = parseFloat(inputLimit.replace(/\s+/g, ''));
     if (isNaN(val) || val < 0) {
-      setError('Iltimos, musbat son kiriting (yoki 0)');
+      setError("Iltimos, to'g'ri musbat son kiriting (yoki 0)");
       return;
     }
 
     setBudgetLimit(selectedCategoryForBudget.id, selectedMonth, val);
     setIsEditModalOpen(false);
-    setSuccessToast(`"${selectedCategoryForBudget.name}" byudjeti yangilandi!`);
+    setSuccessToast(`"${selectedCategoryForBudget.name}" byudjeti muvaffaqiyatli saqlandi!`);
     setTimeout(() => setSuccessToast(null), 3000);
   };
 
@@ -161,14 +163,16 @@ export const BudgetView: React.FC = () => {
     if (currentIdx <= 0) return;
     const prevMonth = months[currentIdx - 1].code;
 
-    const prevBudgets = budgets.filter((b) => b.month === prevMonth);
+    const prevBudgets = (allBudgets || []).filter(
+      (b) => (b.period_key === prevMonth || (b as any).month === prevMonth) && Number(b.limit_amount) > 0
+    );
     if (prevBudgets.length === 0) {
-      alert(`${months[currentIdx - 1].name} oyida saqlangan byudjet ma'lumotlari topilmadi.`);
+      alert(`${months[currentIdx - 1].name} oyida saqlangan byudjet limitlari topilmadi.`);
       return;
     }
 
     prevBudgets.forEach((b) => {
-      setBudgetLimit(b.category_id, selectedMonth, b.limit_amount);
+      setBudgetLimit(b.category_id, selectedMonth, Number(b.limit_amount));
     });
 
     setSuccessToast(`${months[currentIdx - 1].name} byudjet rejalari joriy oyga muvaffaqiyatli ko'chirildi!`);

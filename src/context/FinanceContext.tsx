@@ -38,6 +38,7 @@ interface FinanceContextType {
   debts: DebtWithComputed[];
   debtPayments: DebtPayment[];
   budgets: BudgetWithComputed[];
+  allBudgets: Budget[];
   summary: FinancialSummary;
   settings: UserSettings;
   auditLogs: AuditLog[];
@@ -487,6 +488,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         debts,
         debtPayments: rawPayments,
         budgets,
+        allBudgets: rawBudgets,
         summary,
         settings,
         auditLogs,
