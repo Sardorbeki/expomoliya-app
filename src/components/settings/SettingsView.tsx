@@ -8,12 +8,16 @@ import {
   Bell,
   Coins,
   Check,
-  Users
+  Users,
+  RotateCcw,
+  AlertTriangle,
+  Trash2
 } from 'lucide-react';
+import { ConfirmDialog } from '../common/ConfirmDialog';
 
 export const SettingsView: React.FC = () => {
   const { currentUser, updateProfile, switchUser, allUsers } = useAuth();
-  const { settings, updateSettings } = useFinance();
+  const { settings, updateSettings, resetAllDataToZero } = useFinance();
 
   const [fullName, setFullName] = useState(currentUser.full_name || '');
   const [email, setEmail] = useState(currentUser.email || '');
@@ -23,6 +27,18 @@ export const SettingsView: React.FC = () => {
   );
   const [notificationsEnabled, setNotificationsEnabled] = useState(settings.notifications_enabled);
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
+  const [resetSuccess, setResetSuccess] = useState(false);
+  const [isResetting, setIsResetting] = useState(false);
+
+  const handleResetData = async () => {
+    setIsResetting(true);
+    await resetAllDataToZero();
+    setIsResetting(false);
+    setIsResetConfirmOpen(false);
+    setResetSuccess(true);
+    setTimeout(() => setResetSuccess(false), 4000);
+  };
 
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
@@ -256,6 +272,38 @@ export const SettingsView: React.FC = () => {
           </div>
         </div>
 
+        {/* Database Zero-Balance Purge / Danger Zone */}
+        <div className="bg-white p-6 rounded-3xl border border-rose-200 shadow-xs space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 bg-rose-100 text-rose-700 rounded-2xl">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">Ma'lumotlar Bazasini 0-Balansga Tozalash</h3>
+                <p className="text-xs text-slate-500">
+                  Barcha soxta/test tranzaksiyalar, kirim-chiqimlar va qarzlarni o'chirib, bazani toza 0 so'm holatga keltiradi.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsResetConfirmOpen(true)}
+              className="flex items-center gap-2 px-4 py-2 bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white text-xs font-bold rounded-xl shadow-xs transition-all"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Bazani 0 Qilish</span>
+            </button>
+          </div>
+
+          {resetSuccess && (
+            <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-bold flex items-center gap-2">
+              <Check className="w-4 h-4 text-emerald-600" />
+              <span>Baza to'liq 0-balans holatiga tozalandi! Barcha test ma'lumotlar o'chirildi.</span>
+            </div>
+          )}
+        </div>
+
         {/* Submit */}
         <div className="flex justify-end">
           <button
@@ -267,6 +315,18 @@ export const SettingsView: React.FC = () => {
           </button>
         </div>
       </form>
+
+      {/* Confirm Reset Modal */}
+      <ConfirmDialog
+        isOpen={isResetConfirmOpen}
+        onClose={() => setIsResetConfirmOpen(false)}
+        onConfirm={handleResetData}
+        title="Barcha ma'lumotlarni 0-balansga tozalashni tasdiqlaysizmi?"
+        message="Diqqat! Ushbu amal barcha kiritilgan daromadlar, xarajatlar, qarzlar va byudjetlarni butunlay o'chiradi va hisobni 0 so'm sof holatga keltiradi. Standart kategoriyalar saqlanib qoladi."
+        confirmText={isResetting ? "Tozalanmoqda..." : "Ha, 0-balansga tozalansin"}
+        cancelText="Bekor qilish"
+        type="danger"
+      />
     </div>
   );
 };

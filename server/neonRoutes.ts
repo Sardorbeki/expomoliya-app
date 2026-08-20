@@ -265,6 +265,49 @@ cloudRouter.get('/sync/pull/:userId', async (req, res) => {
 });
 
 // -------------------------------------------------------------
+// Cloud Data Reset: Clear all transactions, debts, budgets to 0
+// -------------------------------------------------------------
+cloudRouter.post('/sync/reset/:userId', async (req, res) => {
+  try {
+    const { userId } = req.params;
+    const pool = getDbPool();
+
+    if (!pool) {
+      return res.json({
+        success: true,
+        cloud_active: false,
+        message: 'Lokal rejimda 0-balansga tozalandi.'
+      });
+    }
+
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('DELETE FROM incomes WHERE user_id = $1', [userId]);
+      await client.query('DELETE FROM expenses WHERE user_id = $1', [userId]);
+      await client.query('DELETE FROM debt_payments WHERE user_id = $1', [userId]);
+      await client.query('DELETE FROM debts WHERE user_id = $1', [userId]);
+      await client.query('DELETE FROM budgets WHERE user_id = $1', [userId]);
+      await client.query('DELETE FROM audit_logs WHERE user_id = $1', [userId]);
+      await client.query('COMMIT');
+
+      res.json({
+        success: true,
+        message: 'Neon.tech bulutli bazasidagi barcha tranzaksiyalar 0-balansga tozalandi! ✅'
+      });
+    } catch (txErr: any) {
+      await client.query('ROLLBACK');
+      throw txErr;
+    } finally {
+      client.release();
+    }
+  } catch (err: any) {
+    console.error('Data reset error:', err);
+    res.status(500).json({ success: false, message: 'Bazani tozalashda xatolik: ' + err.message });
+  }
+});
+
+// -------------------------------------------------------------
 // Cloud Data Push: Synchronize Local Changes to Neon Database
 // -------------------------------------------------------------
 cloudRouter.post('/sync/push', async (req, res) => {

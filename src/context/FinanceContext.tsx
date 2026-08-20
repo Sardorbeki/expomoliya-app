@@ -82,6 +82,7 @@ interface FinanceContextType {
   bulkDeleteIncomes: (ids: string[]) => void;
   bulkDeleteExpenses: (ids: string[]) => void;
   setBudgetLimit: (categoryId: string, month: string, limitAmount: number) => void;
+  resetAllDataToZero: () => Promise<void>;
 
   // Refresh
   refreshData: () => void;
@@ -465,6 +466,13 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     });
   };
 
+  const resetAllDataToZero = async () => {
+    if (!currentUser) return;
+    db.resetAllDataToZero(currentUser.id);
+    await cloud.resetToZero(currentUser.id).catch(() => {});
+    loadUserData();
+  };
+
   return (
     <FinanceContext.Provider
       value={{
@@ -515,6 +523,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         bulkDeleteIncomes,
         bulkDeleteExpenses,
         setBudgetLimit,
+        resetAllDataToZero,
         refreshData: loadUserData,
 
         isQuickAddOpen,

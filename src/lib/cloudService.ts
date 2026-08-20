@@ -128,6 +128,18 @@ export class CloudService {
     }
   }
 
+  public async resetToZero(userId: string) {
+    try {
+      const res = await fetch(`/api/cloud/sync/reset/${encodeURIComponent(userId)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+      });
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, message: err.message };
+    }
+  }
+
   public async pushAllData(payload: {
     userId: string;
     categories: Category[];

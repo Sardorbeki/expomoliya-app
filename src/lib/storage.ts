@@ -26,18 +26,19 @@ import {
 } from './seedData';
 
 const STORAGE_KEYS = {
-  USERS: 'pfms_users_v2',
-  SETTINGS: 'pfms_settings_v2',
-  CATEGORIES: 'pfms_categories_v2',
-  INCOMES: 'pfms_incomes_v2',
-  EXPENSES: 'pfms_expenses_v2',
-  DEBTS: 'pfms_debts_v2',
-  DEBT_PAYMENTS: 'pfms_debt_payments_v2',
-  BUDGETS: 'pfms_budgets_v2',
-  AUDIT_LOGS: 'pfms_audit_logs_v2',
-  CURRENT_USER_ID: 'pfms_current_user_id_v2',
-  AUTH_SESSION: 'pfms_auth_session_v2',
-  AI_CHAT_HISTORY: 'pfms_ai_chat_history_v2'
+  VERSION_FLAG: 'pfms_clean_zero_balance_2026_v1',
+  USERS: 'pfms_users_v3',
+  SETTINGS: 'pfms_settings_v3',
+  CATEGORIES: 'pfms_categories_v3',
+  INCOMES: 'pfms_incomes_v3',
+  EXPENSES: 'pfms_expenses_v3',
+  DEBTS: 'pfms_debts_v3',
+  DEBT_PAYMENTS: 'pfms_debt_payments_v3',
+  BUDGETS: 'pfms_budgets_v3',
+  AUDIT_LOGS: 'pfms_audit_logs_v3',
+  CURRENT_USER_ID: 'pfms_current_user_id_v3',
+  AUTH_SESSION: 'pfms_auth_session_v3',
+  AI_CHAT_HISTORY: 'pfms_ai_chat_history_v3'
 };
 
 // Memory fallback if localStorage is disabled
@@ -72,18 +73,53 @@ class DatabaseEngine {
   }
 
   public init() {
-    const users = this.getItem<UserProfile[]>(STORAGE_KEYS.USERS, []);
-    if (users.length === 0) {
-      // Seed initial data
+    // Check if clean 0-balance migration has run
+    const isCleaned = this.getItem<string | null>(STORAGE_KEYS.VERSION_FLAG, null);
+    
+    if (!isCleaned) {
+      // Clear all legacy mock demo data from browser storage
+      if (typeof window !== 'undefined' && window.localStorage) {
+        try {
+          const keysToRemove: string[] = [];
+          for (let i = 0; i < window.localStorage.length; i++) {
+            const key = window.localStorage.key(i);
+            if (key && (key.startsWith('pfms_') || key.startsWith('fin_'))) {
+              keysToRemove.push(key);
+            }
+          }
+          keysToRemove.forEach((k) => window.localStorage.removeItem(k));
+        } catch (e) {
+          console.warn('Error clearing legacy storage keys:', e);
+        }
+      }
+
+      // Initialize clean 0-balance database
       this.setItem(STORAGE_KEYS.USERS, [DEFAULT_USER]);
       this.setItem(STORAGE_KEYS.SETTINGS, [DEFAULT_SETTINGS]);
       this.setItem(STORAGE_KEYS.CATEGORIES, [...DEFAULT_INCOME_CATEGORIES, ...DEFAULT_EXPENSE_CATEGORIES]);
-      this.setItem(STORAGE_KEYS.INCOMES, DEFAULT_INCOMES);
-      this.setItem(STORAGE_KEYS.EXPENSES, DEFAULT_EXPENSES);
-      this.setItem(STORAGE_KEYS.DEBTS, DEFAULT_DEBTS);
-      this.setItem(STORAGE_KEYS.DEBT_PAYMENTS, DEFAULT_DEBT_PAYMENTS);
-      this.setItem(STORAGE_KEYS.BUDGETS, DEFAULT_BUDGETS);
-      this.setItem(STORAGE_KEYS.AUDIT_LOGS, DEFAULT_AUDIT_LOGS);
+      this.setItem(STORAGE_KEYS.INCOMES, []);
+      this.setItem(STORAGE_KEYS.EXPENSES, []);
+      this.setItem(STORAGE_KEYS.DEBTS, []);
+      this.setItem(STORAGE_KEYS.DEBT_PAYMENTS, []);
+      this.setItem(STORAGE_KEYS.BUDGETS, []);
+      this.setItem(STORAGE_KEYS.AUDIT_LOGS, []);
+      this.setItem(STORAGE_KEYS.CURRENT_USER_ID, DEFAULT_USER.id);
+      this.setItem(STORAGE_KEYS.VERSION_FLAG, 'CLEANED_2026_ZERO_BALANCE_V1');
+      return;
+    }
+
+    const users = this.getItem<UserProfile[]>(STORAGE_KEYS.USERS, []);
+    if (users.length === 0) {
+      // Seed initial clean environment
+      this.setItem(STORAGE_KEYS.USERS, [DEFAULT_USER]);
+      this.setItem(STORAGE_KEYS.SETTINGS, [DEFAULT_SETTINGS]);
+      this.setItem(STORAGE_KEYS.CATEGORIES, [...DEFAULT_INCOME_CATEGORIES, ...DEFAULT_EXPENSE_CATEGORIES]);
+      this.setItem(STORAGE_KEYS.INCOMES, []);
+      this.setItem(STORAGE_KEYS.EXPENSES, []);
+      this.setItem(STORAGE_KEYS.DEBTS, []);
+      this.setItem(STORAGE_KEYS.DEBT_PAYMENTS, []);
+      this.setItem(STORAGE_KEYS.BUDGETS, []);
+      this.setItem(STORAGE_KEYS.AUDIT_LOGS, []);
       this.setItem(STORAGE_KEYS.CURRENT_USER_ID, DEFAULT_USER.id);
     }
   }
@@ -92,13 +128,39 @@ class DatabaseEngine {
     this.setItem(STORAGE_KEYS.USERS, [DEFAULT_USER]);
     this.setItem(STORAGE_KEYS.SETTINGS, [DEFAULT_SETTINGS]);
     this.setItem(STORAGE_KEYS.CATEGORIES, [...DEFAULT_INCOME_CATEGORIES, ...DEFAULT_EXPENSE_CATEGORIES]);
-    this.setItem(STORAGE_KEYS.INCOMES, DEFAULT_INCOMES);
-    this.setItem(STORAGE_KEYS.EXPENSES, DEFAULT_EXPENSES);
-    this.setItem(STORAGE_KEYS.DEBTS, DEFAULT_DEBTS);
-    this.setItem(STORAGE_KEYS.DEBT_PAYMENTS, DEFAULT_DEBT_PAYMENTS);
-    this.setItem(STORAGE_KEYS.BUDGETS, DEFAULT_BUDGETS);
-    this.setItem(STORAGE_KEYS.AUDIT_LOGS, DEFAULT_AUDIT_LOGS);
+    this.setItem(STORAGE_KEYS.INCOMES, []);
+    this.setItem(STORAGE_KEYS.EXPENSES, []);
+    this.setItem(STORAGE_KEYS.DEBTS, []);
+    this.setItem(STORAGE_KEYS.DEBT_PAYMENTS, []);
+    this.setItem(STORAGE_KEYS.BUDGETS, []);
+    this.setItem(STORAGE_KEYS.AUDIT_LOGS, []);
     this.setItem(STORAGE_KEYS.CURRENT_USER_ID, DEFAULT_USER.id);
+    this.setItem(STORAGE_KEYS.VERSION_FLAG, 'CLEANED_2026_ZERO_BALANCE_V1');
+  }
+
+  public resetAllDataToZero(userId?: string) {
+    if (userId) {
+      const incomes = this.getItem<Income[]>(STORAGE_KEYS.INCOMES, []).filter((i) => i.user_id !== userId);
+      const expenses = this.getItem<Expense[]>(STORAGE_KEYS.EXPENSES, []).filter((e) => e.user_id !== userId);
+      const debts = this.getItem<Debt[]>(STORAGE_KEYS.DEBTS, []).filter((d) => d.user_id !== userId);
+      const debtPayments = this.getItem<DebtPayment[]>(STORAGE_KEYS.DEBT_PAYMENTS, []).filter((p) => p.user_id !== userId);
+      const budgets = this.getItem<Budget[]>(STORAGE_KEYS.BUDGETS, []).filter((b) => b.user_id !== userId);
+      const auditLogs = this.getItem<AuditLog[]>(STORAGE_KEYS.AUDIT_LOGS, []).filter((l) => l.user_id !== userId);
+      
+      this.setItem(STORAGE_KEYS.INCOMES, incomes);
+      this.setItem(STORAGE_KEYS.EXPENSES, expenses);
+      this.setItem(STORAGE_KEYS.DEBTS, debts);
+      this.setItem(STORAGE_KEYS.DEBT_PAYMENTS, debtPayments);
+      this.setItem(STORAGE_KEYS.BUDGETS, budgets);
+      this.setItem(STORAGE_KEYS.AUDIT_LOGS, auditLogs);
+    } else {
+      this.setItem(STORAGE_KEYS.INCOMES, []);
+      this.setItem(STORAGE_KEYS.EXPENSES, []);
+      this.setItem(STORAGE_KEYS.DEBTS, []);
+      this.setItem(STORAGE_KEYS.DEBT_PAYMENTS, []);
+      this.setItem(STORAGE_KEYS.BUDGETS, []);
+      this.setItem(STORAGE_KEYS.AUDIT_LOGS, []);
+    }
   }
 
   // --- Auth & Users ---
