@@ -1,5 +1,8 @@
 import express from 'express';
 import path from 'path';
+import { exec } from 'child_process';
+import util from 'util';
+import https from 'https';
 import { GoogleGenAI } from '@google/genai';
 import dotenv from 'dotenv';
 import { initNeonDatabase, startKeepAliveHeartbeat, getKeepAliveStatus } from './server/neonDb';
@@ -7,6 +10,7 @@ import { cloudRouter } from './server/neonRoutes';
 
 dotenv.config();
 
+const execPromise = util.promisify(exec);
 const app = express();
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 
@@ -52,7 +56,7 @@ async function callGeminiWithRetry(
   systemInstruction: string,
   contents: any[]
 ): Promise<string | null> {
-  const modelsToTry = ['gemini-3.7-flash', 'gemini-flash-latest'];
+  const modelsToTry = ['gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-2.5-flash'];
 
   for (const model of modelsToTry) {
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -69,6 +73,7 @@ async function callGeminiWithRetry(
           return response.text;
         }
       } catch (err: any) {
+        console.warn(`Attempt on model ${model} failed:`, err?.message || err);
         const isTransient =
           err?.status === 503 ||
           err?.code === 503 ||
@@ -78,11 +83,9 @@ async function callGeminiWithRetry(
           err?.message?.includes('429');
 
         if (isTransient && attempt === 0) {
-          // Wait 800ms before retrying the same model
           await new Promise((resolve) => setTimeout(resolve, 800));
           continue;
         }
-        // If second attempt fails or non-transient, proceed to next model
         break;
       }
     }
@@ -409,6 +412,96 @@ Siz men bilan suhbat orqali quyidagi barcha amallarni tezkor bajarishingiz mumki
 
 Buyruq yoki savolingizni yozing, men darhol bajaraman!`;
 }
+
+// -------------------------------------------------------------
+// Automated GitHub Push & Render Deploy Route
+// -------------------------------------------------------------
+app.post('/api/deploy/github-and-render', async (req, res) => {
+  try {
+    const { githubToken, commitMessage } = req.body;
+    const token = githubToken?.trim() || process.env.GITHUB_TOKEN?.trim();
+
+    if (!token) {
+      return res.status(400).json({
+        success: false,
+        message: "GitHub Personal Access Token (PAT) kiritilmadi. Iltimos, GitHub tokeningizni kiriting."
+      });
+    }
+
+    const message = (commitMessage || 'feat: deploy moliya maks app updates with 0-balance and AI').replace(/"/g, '\\"');
+
+    // 1. Configure git user and commit changes
+    await execPromise('git config user.name "Sardor Karimov"').catch(() => {});
+    await execPromise('git config user.email "serdarbeki937@gmail.com"').catch(() => {});
+    await execPromise('git add .').catch(() => {});
+    await execPromise(`git commit -m "${message}"`).catch(() => {});
+
+    // 2. Push to GitHub using Token authentication
+    const remoteUrl = `https://${token}@github.com/beki937Serdar/expomoliya-app.git`;
+    console.log('Pushing latest code to GitHub repository...');
+    await execPromise(`git push "${remoteUrl}" main --force`);
+
+    // 3. Trigger Render.com deployment via Render REST API
+    const renderToken = "rnd_fTfJmHHriRxloUhYDqOW8H3dkcZx";
+    const serviceId = "srv-da3b2tjbc2fs738lebl0";
+
+    const triggerRenderDeploy = (): Promise<{ success: boolean; data?: any; error?: string }> => {
+      return new Promise((resolve) => {
+        const postData = JSON.stringify({ clearCache: "clear" });
+        const options = {
+          hostname: "api.render.com",
+          path: `/v1/services/${serviceId}/deploys`,
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${renderToken}`,
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+            "Content-Length": Buffer.byteLength(postData)
+          }
+        };
+
+        const rReq = https.request(options, (rRes) => {
+          let body = "";
+          rRes.on("data", (chunk) => body += chunk);
+          rRes.on("end", () => {
+            try {
+              const parsed = JSON.parse(body);
+              if (rRes.statusCode && rRes.statusCode < 300) {
+                resolve({ success: true, data: parsed });
+              } else {
+                resolve({ success: false, error: parsed.message || body });
+              }
+            } catch (e) {
+              resolve({ success: true, data: { status: 'triggered' } });
+            }
+          });
+        });
+
+        rReq.on("error", (e) => {
+          console.error("Render API request error:", e);
+          resolve({ success: false, error: e.message });
+        });
+
+        rReq.write(postData);
+        rReq.end();
+      });
+    };
+
+    const renderResult = await triggerRenderDeploy();
+
+    res.json({
+      success: true,
+      message: "GitHub-ga muvaffaqiyatli push qilindi va Render.com deploy ishga tushirildi! 🚀",
+      renderDeploy: renderResult.data
+    });
+  } catch (err: any) {
+    console.error('Deploy error:', err);
+    res.status(500).json({
+      success: false,
+      message: 'GitHub-ga push qilishda xatolik: ' + (err?.stderr || err?.message || 'Noma\'lum xatolik')
+    });
+  }
+});
 
 // -------------------------------------------------------------
 // Vite Server Integration for Development and Production

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { KPICards } from './KPICards';
 import { FinancialOverviewChart } from './FinancialOverviewChart';
 import { ExpenseCategoryDonut } from './ExpenseCategoryDonut';
@@ -6,22 +6,42 @@ import { DebtSummaryCard } from './DebtSummaryCard';
 import { BudgetStatusCard } from './BudgetStatusCard';
 import { RecentTransactions } from './RecentTransactions';
 import { KeepAliveStatusBar } from '../common/KeepAliveStatusBar';
+import { ConfirmDialog } from '../common/ConfirmDialog';
 import { useFinance } from '../../context/FinanceContext';
-import { AlertCircle, ArrowRight, TrendingUp, TrendingDown, HandCoins } from 'lucide-react';
+import { AlertCircle, ArrowRight, TrendingUp, TrendingDown, HandCoins, RotateCcw, Check } from 'lucide-react';
 import { formatCurrency } from '../../lib/formatters';
 
 export const DashboardView: React.FC = () => {
-  const { summary, settings, setActiveTab, setIsQuickAddOpen, setQuickAddType } = useFinance();
+  const { summary, settings, setActiveTab, setIsQuickAddOpen, setQuickAddType, resetAllDataToZero } = useFinance();
+  const [isResetOpen, setIsResetOpen] = useState(false);
+  const [isResetting, setIsResetting] = useState(false);
+  const [resetSuccess, setResetSuccess] = useState(false);
 
   const handleOpenQuick = (type: 'income' | 'expense' | 'debt') => {
     setQuickAddType(type);
     setIsQuickAddOpen(true);
   };
 
+  const handleConfirmReset = async () => {
+    setIsResetting(true);
+    await resetAllDataToZero();
+    setIsResetting(false);
+    setIsResetOpen(false);
+    setResetSuccess(true);
+    setTimeout(() => setResetSuccess(false), 4000);
+  };
+
   return (
     <div className="space-y-4">
       {/* Real-time Anti-Sleep Heartbeat & Desktop App Bar */}
       <KeepAliveStatusBar />
+
+      {resetSuccess && (
+        <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl text-xs font-bold flex items-center gap-2 shadow-xs">
+          <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+          <span>Baza muvaffaqiyatli 0-balans holatiga tozalandi! Barcha test ma'lumotlar o'chirildi.</span>
+        </div>
+      )}
 
       {/* Quick Action Buttons & CFO Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
@@ -40,6 +60,16 @@ export const DashboardView: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setIsResetOpen(true)}
+            className="flex items-center gap-1 px-2.5 py-1.5 bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-700 border border-slate-200 hover:border-rose-200 text-xs font-medium rounded-xl transition-all"
+            title="Barcha soxta/test ma'lumotlarni o'chirib bazani 0 so'm qilish"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">0-Balansga Tozalash</span>
+          </button>
+
           <button
             onClick={() => setActiveTab('pro-analytics')}
             className="flex sm:hidden items-center gap-1 px-2.5 py-1.5 bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold rounded-xl"
@@ -121,6 +151,18 @@ export const DashboardView: React.FC = () => {
 
       {/* Recent Activity Log */}
       <RecentTransactions />
+
+      {/* Confirm Reset Dialog */}
+      <ConfirmDialog
+        isOpen={isResetOpen}
+        onClose={() => setIsResetOpen(false)}
+        onConfirm={handleConfirmReset}
+        title="Barcha ma'lumotlarni 0-balansga tozalashni tasdiqlaysizmi?"
+        message="Diqqat! Ushbu amal barcha tranzaksiyalar, kirim-chiqimlar va qarzlarni butunlay o'chiradi va hisobingizni 0 so'm sof holatga keltiradi."
+        confirmText={isResetting ? "Tozalanmoqda..." : "Ha, 0-balansga tozalansin"}
+        cancelText="Bekor qilish"
+        type="danger"
+      />
     </div>
   );
 };

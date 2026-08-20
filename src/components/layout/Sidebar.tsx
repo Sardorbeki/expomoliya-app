@@ -16,16 +16,20 @@ import {
   User,
   Table,
   Monitor,
-  Download
+  Download,
+  Github,
+  Rocket
 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
 import { useAuth } from '../../context/AuthContext';
 import { DesktopInstallModal } from '../common/DesktopInstallModal';
+import { GithubSyncModal } from '../migration/GithubSyncModal';
 
 export const Sidebar: React.FC = () => {
   const { activeTab, setActiveTab } = useFinance();
   const { currentUser, logout } = useAuth();
   const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
+  const [isGithubDeployModalOpen, setIsGithubDeployModalOpen] = useState(false);
 
   const sheets = [
     { id: 'dashboard', label: 'Dashboard (Umumiy)', sheetName: 'Sheet 0', icon: LayoutDashboard },
@@ -135,8 +139,22 @@ export const Sidebar: React.FC = () => {
           );
         })}
 
-        {/* Install Desktop App in Sidebar */}
+        {/* GitHub & Render Deploy Button in Sidebar */}
         <div className="pt-2">
+          <button
+            onClick={() => setIsGithubDeployModalOpen(true)}
+            className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 transition-all group"
+          >
+            <div className="flex items-center gap-2.5">
+              <Github className="w-4 h-4 text-emerald-400 group-hover:scale-110 transition-transform" />
+              <span>GitHub & Render Deploy</span>
+            </div>
+            <Rocket className="w-3.5 h-3.5 text-amber-400" />
+          </button>
+        </div>
+
+        {/* Install Desktop App in Sidebar */}
+        <div className="pt-1.5">
           <button
             onClick={() => setIsInstallModalOpen(true)}
             className="w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-bold bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 transition-all group"
@@ -181,6 +199,11 @@ export const Sidebar: React.FC = () => {
       <DesktopInstallModal
         isOpen={isInstallModalOpen}
         onClose={() => setIsInstallModalOpen(false)}
+      />
+
+      <GithubSyncModal
+        isOpen={isGithubDeployModalOpen}
+        onClose={() => setIsGithubDeployModalOpen(false)}
       />
     </aside>
   );

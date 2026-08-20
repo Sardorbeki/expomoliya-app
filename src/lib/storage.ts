@@ -77,17 +77,15 @@ class DatabaseEngine {
     const isCleaned = this.getItem<string | null>(STORAGE_KEYS.VERSION_FLAG, null);
     
     if (!isCleaned) {
-      // Clear all legacy mock demo data from browser storage
+      // Clear all legacy mock demo data from browser storage safely
       if (typeof window !== 'undefined' && window.localStorage) {
         try {
-          const keysToRemove: string[] = [];
-          for (let i = 0; i < window.localStorage.length; i++) {
-            const key = window.localStorage.key(i);
-            if (key && (key.startsWith('pfms_') || key.startsWith('fin_'))) {
-              keysToRemove.push(key);
+          const allKeys = Object.keys(window.localStorage);
+          allKeys.forEach((key) => {
+            if (key.startsWith('pfms_') || key.startsWith('fin_')) {
+              window.localStorage.removeItem(key);
             }
-          }
-          keysToRemove.forEach((k) => window.localStorage.removeItem(k));
+          });
         } catch (e) {
           console.warn('Error clearing legacy storage keys:', e);
         }
@@ -104,7 +102,7 @@ class DatabaseEngine {
       this.setItem(STORAGE_KEYS.BUDGETS, []);
       this.setItem(STORAGE_KEYS.AUDIT_LOGS, []);
       this.setItem(STORAGE_KEYS.CURRENT_USER_ID, DEFAULT_USER.id);
-      this.setItem(STORAGE_KEYS.VERSION_FLAG, 'CLEANED_2026_ZERO_BALANCE_V1');
+      this.setItem(STORAGE_KEYS.VERSION_FLAG, 'CLEANED_2026_ZERO_BALANCE_V2');
       return;
     }
 
